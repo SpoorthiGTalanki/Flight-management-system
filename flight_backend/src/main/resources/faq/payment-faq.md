@@ -1,29 +1,13 @@
 # Payment - Frequently Asked Questions
 
 ## How does the payment process work?
+1. Proceed to payment from the booking summary page.
+2. Select your payment method (Credit/Debit Card, UPI / QR, Net Banking, or Wallet).
+3. Complete the OTP or payment app authorization.
+4. Once verified, your booking will instantly change to **CONFIRMED** and your e-ticket will be generated.
 
-After creating a booking, you can proceed with payment to complete the booking process.
+## What payment options are accepted?
+We accept Credit/Debit Cards (Visa, MasterCard, RuPay, Amex), UPI & QR Codes (Google Pay, PhonePe, Paytm), Net Banking (50+ banks), and Digital Wallets.
 
-## What payment methods are supported?
-
-The system supports payment methods including UPI, Card, Net Banking, and Wallet.
-
-## When is my booking confirmed?
-
-A booking can be confirmed after the payment process is completed and successfully verified.
-
-## What happens after a successful payment?
-
-After successful payment, the payment is marked as successful, and the booking can proceed to confirmation.
-
-## What happens if my payment fails?
-
-If a payment fails, the payment is not considered successful and the booking is not confirmed through that payment.
-
-## Can I retry a failed payment?
-
-Eligible failed payments may be retried.
-
-## Can I pay again for a successfully completed payment?
-
-No. A successfully completed payment should not be processed again for the same booking.
+## What happens if a payment fails?
+If your payment fails, your booking will remain in **PENDING** status. You can retry the payment using an alternate payment method under **My Trips**.

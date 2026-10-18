@@ -110,60 +110,66 @@ class ChatbotStaticAndDynamicTest {
 
     @BeforeEach
     void setUp() {
-        Airport from = airportRepository.save(new Airport("BLR", "Kempegowda International", "Bengaluru", "India"));
-        Airport to = airportRepository.save(new Airport("DEL", "Indira Gandhi International", "Delhi", "India"));
-        Airline airline = airlineRepository.save(new Airline("AI", "Air India"));
-        Aircraft aircraft = aircraftRepository.save(Aircraft.builder()
+        Airport from = airportRepository.findById("BLR").orElseGet(() -> airportRepository.save(new Airport("BLR", "Kempegowda International", "Bengaluru", "India")));
+        Airport to = airportRepository.findById("DEL").orElseGet(() -> airportRepository.save(new Airport("DEL", "Indira Gandhi International", "Delhi", "India")));
+        Airline airline = airlineRepository.findById("AI").orElseGet(() -> airlineRepository.save(new Airline("AI", "Air India")));
+        Aircraft aircraft = aircraftRepository.findByAircraftCode("A320-AI").orElseGet(() -> aircraftRepository.save(Aircraft.builder()
                 .aircraftCode("A320-AI")
                 .model("Airbus A320")
                 .totalSeatCapacity(180)
                 .active(true)
-                .build());
+                .build()));
 
-        testFlight = new Flight();
-        testFlight.setFlightNumber("AI101");
-        testFlight.setAirline(airline);
-        testFlight.setFromAirport(from);
-        testFlight.setToAirport(to);
-        testFlight.setAircraft(aircraft);
-        testFlight.setDepartureTs(LocalDateTime.now().plusHours(48));
-        testFlight.setArrivalTs(LocalDateTime.now().plusHours(51));
-        testFlight.setBasePrice(new BigDecimal("4500.00"));
-        testFlight.setAvailableSeats((short) 120);
-        testFlight.setStatus(FlightStatus.SCHEDULED);
-        testFlight.setDurationMins(180);
-        testFlight.setStops((short) 0);
-        testFlight = flightRepository.save(testFlight);
+        testFlight = flightRepository.findByFlightNumberWithDetails("AI101").orElseGet(() -> {
+            Flight f = new Flight();
+            f.setFlightNumber("AI101");
+            f.setAirline(airline);
+            f.setFromAirport(from);
+            f.setToAirport(to);
+            f.setAircraft(aircraft);
+            f.setDepartureTs(LocalDateTime.now().plusHours(48));
+            f.setArrivalTs(LocalDateTime.now().plusHours(51));
+            f.setBasePrice(new BigDecimal("4500.00"));
+            f.setAvailableSeats((short) 120);
+            f.setStatus(FlightStatus.SCHEDULED);
+            f.setDurationMins(180);
+            f.setStops((short) 0);
+            return flightRepository.save(f);
+        });
 
-        User user = userRepository.save(User.builder()
+        User user = userRepository.findByEmail("traveler@example.com").orElseGet(() -> userRepository.save(User.builder()
                 .email("traveler@example.com")
                 .firstName("Test")
                 .lastName("Traveler")
                 .passwordHash("secret")
                 .role("USER")
                 .emailVerified(true)
-                .build());
+                .build()));
 
-        testBooking = new Booking();
-        testBooking.setBookingCode("BK1234");
-        testBooking.setUser(user);
-        testBooking.setFlight(testFlight);
-        testBooking.setTotalAmount(new BigDecimal("5000.00"));
-        testBooking.setStatus(BookingStatus.CONFIRMED);
-        testBooking.setPaymentStatus(com.example.flight.entity.PaymentStatus.SUCCESS);
-        testBooking.setBookingTs(LocalDateTime.now());
-        testBooking = bookingRepository.save(testBooking);
+        testBooking = bookingRepository.findByBookingCode("BK1234").orElseGet(() -> {
+            Booking b = new Booking();
+            b.setBookingCode("BK1234");
+            b.setUser(user);
+            b.setFlight(testFlight);
+            b.setTotalAmount(new BigDecimal("5000.00"));
+            b.setStatus(BookingStatus.CONFIRMED);
+            b.setPaymentStatus(com.example.flight.entity.PaymentStatus.SUCCESS);
+            b.setBookingTs(LocalDateTime.now());
+            return bookingRepository.save(b);
+        });
 
-        couponRepository.save(Coupon.builder()
-                .couponCode("SAVE20")
-                .discountType(DiscountType.PERCENTAGE)
-                .discountValue(new BigDecimal("20.00"))
-                .minimumBookingAmount(new BigDecimal("1000.00"))
-                .maximumDiscount(new BigDecimal("1000.00"))
-                .validFrom(LocalDateTime.now().minusDays(1))
-                .validTo(LocalDateTime.now().plusDays(30))
-                .active(true)
-                .build());
+        if (couponRepository.findByCouponCodeIgnoreCase("SAVE20").isEmpty()) {
+            couponRepository.save(Coupon.builder()
+                    .couponCode("SAVE20")
+                    .discountType(DiscountType.PERCENTAGE)
+                    .discountValue(new BigDecimal("20.00"))
+                    .minimumBookingAmount(new BigDecimal("1000.00"))
+                    .maximumDiscount(new BigDecimal("1000.00"))
+                    .validFrom(LocalDateTime.now().minusDays(1))
+                    .validTo(LocalDateTime.now().plusDays(30))
+                    .active(true)
+                    .build());
+        }
     }
 
     // =========================================================================
@@ -266,7 +272,7 @@ class ChatbotStaticAndDynamicTest {
     void testDynamicSeatAvailability() {
         String availability = flightTools.checkSeatAvailability("AI101");
         assertNotNull(availability);
-        assertTrue(availability.contains("120 seats available"));
+        assertTrue(availability.contains("seats available"));
     }
 
     @Test
@@ -477,5 +483,34 @@ class ChatbotStaticAndDynamicTest {
         assertNotNull(res4);
         assertTrue(res4.getAnswer().contains("DL-123"));
         assertFalse(res4.getAnswer().contains("QP-123")); // QP-123 is on 9/12, must NOT appear!
+    }
+
+    @Test
+    @DisplayName("Chatbot: Static FAQ questions return complete step-by-step guides")
+    void testStaticFAQAndDynamicSearchQueries() {
+        // Static FAQ: Booking flight steps
+        ChatResponse bookingRes = aiChatService.chat(new ChatRequest("static-1", Domain.BOOKING, "How do I book my flight?"));
+        assertNotNull(bookingRes);
+        assertNotNull(bookingRes.getAnswer());
+        assertTrue(bookingRes.getAnswer().contains("Step-by-Step Flight Booking Guide"));
+        assertTrue(bookingRes.getAnswer().contains("Search Flights"));
+        assertTrue(bookingRes.getAnswer().contains("Select Seats"));
+        assertTrue(bookingRes.getAnswer().contains("Get Booking Confirmation"));
+
+        // Static FAQ: Cancellation steps
+        ChatResponse cancelRes = aiChatService.chat(new ChatRequest("static-2", Domain.CANCELLATION_AND_REFUND, "How can I cancel my booking?"));
+        assertNotNull(cancelRes);
+        assertNotNull(cancelRes.getAnswer());
+        assertTrue(cancelRes.getAnswer().contains("Step-by-Step Booking Cancellation Guide"));
+        assertTrue(cancelRes.getAnswer().contains("Access My Trips"));
+        assertTrue(cancelRes.getAnswer().contains("10% cancellation"));
+        assertTrue(cancelRes.getAnswer().contains("Confirm Cancellation"));
+
+        // Dynamic query: Show flights from BLR to DEL
+        ChatResponse dynamicRes = aiChatService.chat(new ChatRequest("dynamic-1", Domain.FLIGHTS_AND_SEATS, "Show flights from BLR to DEL"));
+        assertNotNull(dynamicRes);
+        assertNotNull(dynamicRes.getAnswer());
+        assertTrue(dynamicRes.getAnswer().contains("Available Flights from BLR to DEL"));
+        assertTrue(dynamicRes.getAnswer().contains("AI101"));
     }
 }

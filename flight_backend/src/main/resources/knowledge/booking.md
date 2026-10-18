@@ -1,40 +1,22 @@
-# Booking
+# Flight Booking Knowledge
 
-## Creating a Booking
+## How to Book a Flight (Step-by-Step Guide)
 
-Users can create a booking after selecting a suitable flight.
+1. **Search Flights**: Enter your departure (source) airport or city, destination airport or city, and travel date on the Flight Search page.
+2. **Select Flight**: Compare available flights by price, departure time, duration, and airline. Click **Book Now** on your preferred flight.
+3. **Enter Passenger Details**: Input accurate passenger details for all travelers, including Full Name, Age, Gender, and Contact Information (Email & Phone).
+4. **Select Seats**: Open the interactive seat map to select your preferred seats (window, aisle, extra legroom) for each passenger.
+5. **Apply Promo / Coupon Code**: Enter an active discount code (e.g. `SAVE20`) in the coupon box at checkout to receive instant discounts.
+6. **Complete Payment**: Choose a payment method (Credit/Debit Card, UPI / QR Code, Net Banking, or Digital Wallet) and authorize the payment.
+7. **Get Booking Confirmation**: Upon successful payment, your booking status updates to **CONFIRMED** and a 6-character booking reference code (e.g. `BK1234`) will be generated along with your printable e-ticket.
 
-The booking process involves selecting a flight and providing the required passenger details.
+## Booking Information & Details
+Every booking contains:
+- **Booking Reference / PNR**: Unique 6-character code (e.g. `BK1234`)
+- **Selected Flight(s)**: Flight number, airline name, origin/destination, and schedule
+- **Passenger Information**: Passenger names, seat numbers, and contact details
+- **Booking Status**: Pending, Confirmed, Cancelled, or Failed
+- **Payment Summary**: Total fare, base price, applied discounts, and payment status
 
-## Passenger Information
-
-Passenger details are required when creating a booking.
-
-A booking can include one or more passengers.
-
-## Booking Confirmation
-
-A booking is confirmed after the required booking and payment process is completed successfully.
-
-## Booking Details
-
-A booking contains information related to:
-
-* Booking reference or booking code
-* Selected flight or flights
-* Passenger details
-* Booking status
-* Payment information
-
-## Booking Status
-
-A booking can move through different stages during its lifecycle, such as:
-
-* Pending
-* Confirmed
-* Cancelled
-* Failed
-
-## Important Information
-
-Users should ensure that the passenger and flight details are correct before completing the booking process.
+## Managing Bookings
+Users can view, manage, track, or cancel confirmed bookings at any time under **My Trips** by providing their booking reference code.

@@ -183,10 +183,15 @@ public class SeatLockService {
      */
     @Transactional
     public boolean releaseSeatLock(Long flightId, String seatNumber, String userEmail) {
+        String lockKey = buildLockKey(flightId, seatNumber);
         try {
-            String lockKey = buildLockKey(flightId, seatNumber);
             DefaultRedisScript<Long> script = new DefaultRedisScript<>(UNLOCK_LUA_SCRIPT, Long.class);
-            redisTemplate.execute(script, Collections.singletonList(lockKey), userEmail);
+            Long res = redisTemplate.execute(script, Collections.singletonList(lockKey), userEmail);
+            if (res != null && res == 0L) {
+                throw new AccessDeniedException("User is not authorized to release this seat lock");
+            }
+        } catch (AccessDeniedException ade) {
+            throw ade;
         } catch (Exception ignored) {}
 
         // Update DB record if exists

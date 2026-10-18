@@ -1,6 +1,8 @@
 export const environment = {
   production: false,
   apiUrl: 'http://localhost:8081',
-  razorpayKeyId: 'rzp_test_TUGebtD9RnRKDo',
-  googleClientId: '312887704650-uilh510uio68aquinkb3lb2gc12htmm3.apps.googleusercontent.com'
+  // Razorpay test key ID — replace with your own from Razorpay Dashboard
+  razorpayKeyId: 'rzp_test_REPLACE_ME',
+  // Google OAuth2 Client ID — replace with your own from Google Cloud Console
+  googleClientId: 'REPLACE_WITH_YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com'
 };

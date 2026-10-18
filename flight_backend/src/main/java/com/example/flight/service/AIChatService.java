@@ -127,7 +127,7 @@ public class AIChatService {
                    - Active Coupons: use `getActiveCoupons` or `validateCoupon`
 
                 RESPONSE RULES:
-                1. Answer directly and concisely in 2 to 3 sentences or bullet points.
+                1. Provide complete, detailed, and untruncated answers using clear headings, bullet points, or numbered steps.
                 2. Do not output raw JSON, code blocks, or function calling schemas.
                 3. If a tool returns no data, inform the user politely.
 
@@ -145,7 +145,7 @@ public class AIChatService {
                 .temperature(0.2)
                 .topK(30)
                 .topP(0.85)
-                .numPredict(250)
+                .numPredict(1000)
                 .build();
 
         String answer;
@@ -189,6 +189,27 @@ public class AIChatService {
 
     private String tryDirectAnswer(String message, Domain domain, String conversationId) {
         String lower = message.toLowerCase();
+
+        // 0. STATIC FAQ INTENTS (Complete Step-by-Step Guides)
+        if ((lower.contains("cancel") || lower.contains("cancellation")) && (lower.contains("how") || lower.contains("step") || lower.contains("process") || lower.contains("guide") || lower.contains("procedure") || lower.contains("way")) && extractBookingReference(message) == null) {
+            return getCancellationStepsGuide();
+        }
+
+        if ((lower.contains("book") || lower.contains("booking")) && !lower.contains("cancel") && !lower.contains("cancellation") && (lower.contains("how") || lower.contains("step") || lower.contains("process") || lower.contains("create") || lower.contains("guide") || lower.contains("procedure") || lower.contains("way")) && extractBookingReference(message) == null && extractSourceAndDestination(message) == null) {
+            return getBookingStepsGuide();
+        }
+
+        if (lower.contains("seat") && (lower.contains("select") || lower.contains("choose") || lower.contains("how") || lower.contains("step") || lower.contains("guide")) && extractFlightNumber(message) == null) {
+            return getSeatSelectionGuide();
+        }
+
+        if ((lower.contains("ticket") || lower.contains("e-ticket") || lower.contains("itinerary")) && (lower.contains("download") || lower.contains("get") || lower.contains("view") || lower.contains("how") || lower.contains("print")) && extractBookingReference(message) == null) {
+            return getTicketDownloadGuide();
+        }
+
+        if (lower.contains("refund") && (lower.contains("policy") || lower.contains("how") || lower.contains("rule") || lower.contains("work") || lower.contains("calculate")) && extractBookingReference(message) == null) {
+            return getRefundPolicyGuide();
+        }
 
         // 1. PAYMENT METHODS (Accepted payments, cards, UPI)
         if (lower.contains("payment method") || lower.contains("payment option") || lower.contains("payment mode")
@@ -365,6 +386,12 @@ public class AIChatService {
                 "tomorrow", "today", "yesterday", "morning", "evening", "night",
                 "airport", "city", "flights", "flight", "available", "booking",
                 "check", "search", "show", "give", "list", "tell", "need",
+                "how", "do", "can", "get", "view", "print", "download", "book",
+                "cancel", "cancellation", "refund", "select", "seat", "seats",
+                "pay", "payment", "ticket", "tickets", "choose", "what", "where",
+                "when", "why", "which", "want", "like", "find", "help", "info",
+                "information", "policy", "rules", "rule", "step", "steps",
+                "process", "guide", "procedure", "way",
                 "january", "february", "march", "april", "may", "june", "july",
                 "august", "september", "october", "november", "december",
                 "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"
@@ -743,18 +770,85 @@ public class AIChatService {
         return sb.toString();
     }
 
+    private String getBookingStepsGuide() {
+        return """
+                📋 **Step-by-Step Flight Booking Guide:**
+
+                1. **Search Flights**: Enter your departure city/airport code (e.g. BLR), destination city/airport code (e.g. DEL), and preferred travel date on the Flight Search page.
+                2. **Select Flight**: Compare available flights by price, departure time, duration, and airline, then click **Book Now**.
+                3. **Enter Passenger Details**: Provide accurate passenger information including Full Name, Age, Gender, and Contact Information (Email & Phone).
+                4. **Select Seats**: Use the interactive seat map to choose your preferred seats for all passengers.
+                5. **Apply Promo Code**: Enter an active coupon code (e.g. `SAVE20`) at checkout to receive an instant discount.
+                6. **Complete Payment**: Choose a payment method (Credit/Debit Card, UPI / QR Code, Net Banking, or Digital Wallet) and authorize the transaction.
+                7. **Get Booking Confirmation**: Upon successful payment, your booking status becomes **CONFIRMED** and a 6-character booking reference code (e.g. `BK1234`) will be generated along with your printable e-ticket.
+                """.stripIndent().trim();
+    }
+
+    private String getCancellationStepsGuide() {
+        return """
+                ❌ **Step-by-Step Booking Cancellation Guide:**
+
+                1. **Access My Trips**: Log in to your account and go to **My Trips**.
+                2. **Select Booking**: Locate your confirmed booking using your 6-character booking reference code (e.g. `BK1234`).
+                3. **Click Cancel Booking**: Click **Cancel Booking** to view the fee calculation.
+                4. **Review Cancellation Fees & Refund**:
+                   - **>24 hours before departure**: 10% cancellation fee (90% refund)
+                   - **6 to 24 hours before departure**: 25% cancellation fee (75% refund)
+                   - **<6 hours before departure**: 50% cancellation fee (50% refund)
+                5. **Confirm Cancellation**: Click **Confirm Cancel**. The booking status updates to **CANCELLED** and the net refund is automatically credited to your original payment method within 3–5 business days.
+                """.stripIndent().trim();
+    }
+
+    private String getSeatSelectionGuide() {
+        return """
+                💺 **Step-by-Step Seat Selection Guide:**
+
+                1. **Open Seat Map**: During flight booking (after passenger details), click **Select Seats**.
+                2. **View Layout**: The interactive seat map displays available, selected, and occupied seats.
+                3. **Pick Seats**: Click on your preferred seat (Window, Aisle, Middle) for each passenger.
+                4. **Confirm Selection**: Save your seat choices before proceeding to payment.
+                5. **View on Ticket**: Your assigned seat numbers will be listed on your booking summary and e-ticket.
+                """.stripIndent().trim();
+    }
+
+    private String getTicketDownloadGuide() {
+        return """
+                🎫 **Viewing & Downloading Your E-Ticket:**
+
+                1. Log in to your account and go to **My Trips**.
+                2. Click on your booking reference code (e.g. `BK1234`).
+                3. Click **Download E-Ticket** or **Print Ticket** to view your full flight itinerary, passenger details, seat numbers, and payment breakdown.
+                """.stripIndent().trim();
+    }
+
+    private String getRefundPolicyGuide() {
+        return """
+                💰 **Refund Policy & Cancellation Fee Rules:**
+
+                - **Time-Based Cancellation Fee Structure**:
+                  • **More than 24 hours before departure**: 10% fee (90% refund)
+                  • **Between 6 and 24 hours before departure**: 25% fee (75% refund)
+                  • **Less than 6 hours before departure**: 50% fee (50% refund)
+                - **Refund Processing**: Refunds are automatically processed to your original payment method (Card, UPI, Net Banking, Wallet) within 3–5 business days.
+                """.stripIndent().trim();
+    }
+
     private String handleChatFallback(String msg) {
         String lower = msg != null ? msg.toLowerCase() : "";
-        if (lower.contains("flight") && (lower.contains("from") || lower.contains("avail") || lower.contains("to"))) {
-            return "To check available flights, please provide your departure and destination airports (e.g. MAA to BLR).";
-        } else if (lower.contains("track") || lower.contains("status")) {
-            return "To track a flight or booking, please provide the flight number (e.g. AI-201) or your booking reference code (e.g. E875BC).";
-        } else if (lower.contains("cancel") || lower.contains("refund")) {
-            return "Cancellations can be made under 'My Trips'. Refund policy: >24 hrs before departure: 90% refund (10% fee); 6-24 hrs: 75% refund (25% fee); <6 hrs: 50% refund (50% fee).";
+        if (lower.contains("book") && (lower.contains("how") || lower.contains("step") || lower.contains("process") || lower.contains("create") || lower.contains("flight"))) {
+            return getBookingStepsGuide();
+        } else if (lower.contains("cancel") || lower.contains("cancellation")) {
+            return getCancellationStepsGuide();
+        } else if (lower.contains("seat")) {
+            return getSeatSelectionGuide();
+        } else if (lower.contains("ticket") || lower.contains("e-ticket")) {
+            return getTicketDownloadGuide();
+        } else if (lower.contains("refund")) {
+            return getRefundPolicyGuide();
         } else if (lower.contains("coupon") || lower.contains("promo") || lower.contains("discount")) {
-            return "You can apply coupons like AI-123 or EY-0432 during checkout to receive discounts on your flight booking.";
+            return formatActiveCoupons(couponTools.getActiveCoupons());
         } else if (lower.contains("payment") || lower.contains("pay")) {
-            return "SkyRoute accepts Credit/Debit Cards, UPI & QR Codes, Net Banking (50+ banks), and Digital Wallets via secure Razorpay checkout.";
+            return formatPaymentMethods(paymentTools.getPaymentMethods());
         }
         return "I am here to assist with flight bookings, schedules, flight tracking, seat selection, cancellations, and payments. How can I help you today?";
     }
@@ -766,20 +860,30 @@ public class AIChatService {
 
         String trimmed = answer.trim();
 
+        // Clean internal function/tool name leakage in text
+        trimmed = trimmed.replaceAll("(?i)\\buse\\s+the\\s+`?searchFlights`?\\s+tool\\b", "go to the Flight Search page")
+                         .replaceAll("(?i)\\b`?searchFlights`?\\s+tool\\b", "Flight Search page")
+                         .replaceAll("(?i)\\b`?trackFlight`?\\b", "Flight Tracker")
+                         .replaceAll("(?i)\\b`?getBookingByCode`?\\b", "Booking Lookup");
+
         // Catch accidental raw tool call outputs from small local models
         if (trimmed.startsWith("{") && (trimmed.contains("\"name\"") || trimmed.contains("getPaymentMethods") || trimmed.contains("parameters"))) {
             if (trimmed.toLowerCase().contains("payment")) {
-                return "SkyRoute accepts the following payment methods via Razorpay:\n"
-                        + "• Credit & Debit Cards (Visa, MasterCard, RuPay, American Express)\n"
-                        + "• UPI & QR Codes (Google Pay, PhonePe, Paytm, BHIM)\n"
-                        + "• Net Banking (50+ banks including HDFC, ICICI, SBI, Axis)\n"
-                        + "• Digital Wallets (Paytm, PhonePe, Amazon Pay)";
+                return formatPaymentMethods(paymentTools.getPaymentMethods());
             } else if (trimmed.toLowerCase().contains("flight")) {
                 return "To search for flights, please provide your departure airport, destination airport, and travel date (e.g. 'Search flights from MAA to BLR tomorrow').";
             } else if (trimmed.toLowerCase().contains("booking")) {
-                return "To check booking status, please provide your 6-character booking reference code (e.g. 'Status of booking ABC123').";
+                return getBookingStepsGuide();
             }
             return "How can I assist you with your flight booking, payments, or travel inquiry?";
+        }
+
+        // Clean unclosed markdown tags at end of response (e.g. "navigate to **")
+        if (trimmed.endsWith("**") || trimmed.endsWith("*")) {
+            trimmed = trimmed.replaceAll("\\**\\s*$", "").trim();
+            if (!trimmed.endsWith(".")) {
+                trimmed += ".";
+            }
         }
 
         return trimmed;

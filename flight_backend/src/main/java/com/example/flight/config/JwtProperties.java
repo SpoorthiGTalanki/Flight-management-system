@@ -12,7 +12,7 @@ import lombok.Setter;
 @Setter
 public class JwtProperties {
 
-    private String secret = "1e561ab13dc3ac0ba177c453aba2e676a895ce13169eed7682e3479762ffb3f7";
+    private String secret = "";
     private TokenProperties access = new TokenProperties(900000L); // 15 min default
     private TokenProperties refresh = new TokenProperties(604800000L); // 7 days default
     private CookieProperties cookie = new CookieProperties();

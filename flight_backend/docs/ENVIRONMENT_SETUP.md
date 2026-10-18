@@ -27,7 +27,7 @@ This guide explains how to configure environment variables for local development
 | `SPRING_MAIL_PORT` | SMTP mail server port | Email provider TLS/SSL port. | Yes | `587` |
 | `SPRING_MAIL_USERNAME` | SMTP account email address | Sender email account. | Yes | `user@example.com` |
 | `SPRING_MAIL_PASSWORD` | SMTP account password | Gmail App Password (Security -> 2-Step Verification -> App Passwords). | Yes | `abcd efgh ijkl mnop` |
-| `JWT_SECRET` | Secret key for signing & verifying JWT tokens | Random hexadecimal/base64 string (min 256 bits). | Yes | `1e561ab13dc3ac0ba177...` |
+| `JWT_SECRET` | Secret key for signing & verifying JWT tokens | Random hexadecimal/base64 string (min 256 bits). | Yes | `<generate-using-openssl-rand-hex-32>` |
 | `JWT_ACCESS_EXPIRATION` | JWT Access Token lifetime | Security policy requirement (in ms). | Optional | `900000` (15 mins) |
 | `JWT_REFRESH_EXPIRATION` | JWT Refresh Token lifetime | Security policy requirement (in ms). | Optional | `604800000` (7 days) |
 | `JWT_COOKIE_NAME` | HttpOnly refresh token cookie name | Contract with frontend client. | Optional | `refreshToken` |

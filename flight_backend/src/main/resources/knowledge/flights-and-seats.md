@@ -1,43 +1,16 @@
-# Flights and Seats
+# Flights and Seats Knowledge
 
-## Flight Search
-
-Users can search for flights by providing:
-
-* Source airport
-* Destination airport
-* Travel date
-
-The system displays flights based on the search criteria.
-
-Users can also use supported filters and sorting options to find suitable flights.
-
-## Flight Information
-
-Flight information includes details such as:
-
-* Airline
-* Source and destination
-* Departure time
-* Arrival time
-* Duration
-* Price
-* Available seats
+## Flight Search Guide
+- **Search Criteria**: Enter departure city/airport (source), arrival city/airport (destination), and departure date.
+- **Flight Information**: Displays flight number, airline name, origin & destination airport codes, departure & arrival times, flight duration, base price, and remaining available seats.
+- **Date Filters**: Filter flights by specific travel dates or query all scheduled flights on a given route.
 
 ## Aircraft
+Flights are operated using modern Aircraft (e.g. Airbus A320, Boeing 737) with assigned seat capacity.
 
-Flights are associated with aircraft.
-
-Aircraft information includes the aircraft model and seat capacity.
-
-## Seat Selection
-
-During the booking process, users can select available seats for passengers.
-
-A seat that has already been booked cannot be selected again.
-
-## Seat Availability
-
-Seat availability depends on the current booking status.
-
-The current availability of a particular seat is live information and will be retrieved from the system when required.
+## Seat Selection Guide (Step-by-Step)
+1. **Open Seat Map**: During the flight booking process (after entering passenger details), click **Select Seats**.
+2. **View Seat Layout**: The interactive seat map displays available seats, reserved/occupied seats, seat types (Window, Aisle, Middle), and cabin sections.
+3. **Choose Seats**: Click on your desired seat number for each passenger in your booking.
+4. **Confirm Selection**: Save your selected seats before proceeding to checkout.
+5. **E-Ticket Update**: Assigned seat numbers will be printed on your final e-ticket and booking confirmation summary.

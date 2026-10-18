@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 
@@ -19,6 +19,8 @@ interface ChatMessage {
   styleUrls: ['./chatbot-widget.component.scss']
 })
 export class ChatbotWidgetComponent implements OnInit {
+  @ViewChild('scrollContainer') private scrollContainer?: ElementRef<HTMLDivElement>;
+
   isOpen = false;
   isLoading = false;
   message = '';
@@ -56,6 +58,9 @@ export class ChatbotWidgetComponent implements OnInit {
 
   toggleChat(): void {
     this.isOpen = !this.isOpen;
+    if (this.isOpen) {
+      this.scrollToBottom();
+    }
   }
 
   formatMessage(text: string): string {
@@ -75,24 +80,38 @@ export class ChatbotWidgetComponent implements OnInit {
     this.messages = [...this.messages, { role: 'user', text: trimmedMessage }];
     this.message = '';
     this.isLoading = true;
+    this.scrollToBottom();
 
     this.chatService.sendMessage({
       conversationId: this.conversationId,
       domain: this.selectedDomain,
       message: trimmedMessage
     })
-      .pipe(finalize(() => this.isLoading = false))
+      .pipe(finalize(() => {
+        this.isLoading = false;
+        this.scrollToBottom();
+      }))
       .subscribe({
         next: response => {
           this.messages = [...this.messages, { role: 'assistant', text: response.answer }];
+          this.scrollToBottom();
         },
         error: () => {
           this.messages = [
             ...this.messages,
             { role: 'assistant', text: 'Chat is unavailable right now. Please try again later.' }
           ];
+          this.scrollToBottom();
         }
       });
+  }
+
+  private scrollToBottom(): void {
+    setTimeout(() => {
+      if (this.scrollContainer) {
+        this.scrollContainer.nativeElement.scrollTop = this.scrollContainer.nativeElement.scrollHeight;
+      }
+    }, 50);
   }
 
   private getConversationId(): string {

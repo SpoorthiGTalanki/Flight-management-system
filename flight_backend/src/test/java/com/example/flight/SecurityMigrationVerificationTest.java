@@ -63,6 +63,7 @@ public class SecurityMigrationVerificationTest {
     void setUp() {
         refreshTokenRepository.deleteAll();
         userRepository.findByEmail("security_test@example.com").ifPresent(userRepository::delete);
+        userRepository.findByEmail("new_user@example.com").ifPresent(userRepository::delete);
 
         testUser = User.builder()
                 .email("security_test@example.com")
@@ -78,6 +79,7 @@ public class SecurityMigrationVerificationTest {
     @Test
     @DisplayName("1. Verify User Registration & Password Hashing")
     void testUserRegistration() {
+        userRepository.findByEmail("new_user@example.com").ifPresent(userRepository::delete);
         RegisterRequestDTO registerDTO = new RegisterRequestDTO();
         registerDTO.setEmail("new_user@example.com");
         registerDTO.setPassword("Pass123!");

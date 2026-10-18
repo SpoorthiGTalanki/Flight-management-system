@@ -92,7 +92,7 @@ public class SecurityConfig {
                     "/v3/api-docs"
                 ).permitAll()
                 // Public AI chatbot endpoint
-                .requestMatchers("/api/chat/**").permitAll()
+                .requestMatchers("/api/chat", "/api/chat/**").permitAll()
                 // Public read-only endpoints for user search
                 .requestMatchers(org.springframework.http.HttpMethod.GET,
                     "/api/flights/**",

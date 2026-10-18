@@ -1,42 +1,14 @@
-# Payment
+# Payment Knowledge
 
-## Payment Process
-
-Payment is completed as part of the booking process.
-
-After creating a booking, users can proceed with payment to complete their booking.
+## Payment Process Steps
+1. **Initiate Payment**: Click **Proceed to Payment** on the checkout page after reviewing passenger details and selected seats.
+2. **Select Payment Option**: Choose your preferred payment method (Card, UPI, Net Banking, Wallet).
+3. **Authorize Transaction**: Enter card details/OTP or scan the displayed UPI QR code using your payment app.
+4. **Verification**: Upon successful gateway authorization, your payment status changes to **SUCCESS**, seats are locked, and booking status updates to **CONFIRMED**.
 
 ## Payment Methods
-
-The system supports different payment methods, including:
-
-* UPI
-* Card
-* Net Banking
-* Wallet
-
-## Payment Confirmation
-
-A booking is confirmed after the payment process is completed and the payment is successfully verified.
-
-## Successful Payment
-
-After a successful payment:
-
-* The payment is marked as successful.
-* The booking can be confirmed.
-* The selected seats can be confirmed.
-
-## Failed Payment
-
-If a payment fails, the payment is not considered successful and the booking is not confirmed through that payment.
-
-Eligible failed payments may be retried.
-
-## Payment Information
-
-Payment information is associated with a booking and may include payment status and transaction-related details.
-
-## Important Information
-
-A successfully completed payment cannot be processed again for the same booking.
+SkyRoute supports standard secure Payment Methods:
+- **Credit & Debit Cards**: Visa, MasterCard, RuPay, American Express
+- **UPI & Instant QR**: Google Pay, PhonePe, Paytm, BHIM UPI
+- **Net Banking**: 50+ major financial institutions (HDFC, ICICI, SBI, Axis, etc.)
+- **Digital Wallets**: Paytm Wallet, PhonePe, Amazon Pay

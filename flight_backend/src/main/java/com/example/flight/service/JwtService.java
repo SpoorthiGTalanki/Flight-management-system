@@ -11,6 +11,8 @@ import java.util.function.Function;
 
 import javax.crypto.SecretKey;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
@@ -30,13 +32,13 @@ import io.jsonwebtoken.security.SignatureException;
 @Service
 public class JwtService {
 
+    private static final Logger log = LoggerFactory.getLogger(JwtService.class);
+
     public static final String CLAIM_USER_ID = "userId";
     public static final String CLAIM_EMAIL = "email";
     public static final String CLAIM_ROLE = "role";
     public static final String CLAIM_TYPE = "type";
     public static final String TOKEN_TYPE_ACCESS = "ACCESS";
-    private static final String DEFAULT_DEVELOPMENT_SECRET =
-            "1e561ab13dc3ac0ba177c453aba2e676a895ce13169eed7682e3479762ffb3f7";
 
     private final JwtProperties jwtProperties;
 
@@ -158,7 +160,8 @@ public class JwtService {
             StringBuilder hexString = new StringBuilder();
             for (byte b : hash) {
                 String hex = Integer.toHexString(0xff & b);
-                if (hex.length() == 1) hexString.append('0');
+                if (hex.length() == 1)
+                    hexString.append('0');
                 hexString.append(hex);
             }
             return hexString.toString();
@@ -171,10 +174,18 @@ public class JwtService {
         return claims.getExpiration().before(new Date());
     }
 
+    private volatile SecretKey devKey;
+
     private SecretKey getSigningKey() {
         String secret = jwtProperties.getSecret();
-        if (secret == null || secret.isBlank() || "JWT_SECRET".equals(secret)) {
-            secret = DEFAULT_DEVELOPMENT_SECRET;
+        if (secret == null || secret.isBlank() || "JWT_SECRET".equals(secret)
+                || "GENERATE_A_RANDOM_256_BIT_HEX_SECRET".equals(secret)) {
+            log.warn("⚠️  No jwt.secret configured — using an ephemeral development key. "
+                    + "Set jwt.secret in .env for production!");
+            if (devKey == null) {
+                devKey = Keys.secretKeyFor(io.jsonwebtoken.SignatureAlgorithm.HS256);
+            }
+            return devKey;
         }
 
         byte[] keyBytes = secret.startsWith("base64:")

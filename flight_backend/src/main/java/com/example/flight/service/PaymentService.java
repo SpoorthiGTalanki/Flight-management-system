@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,443 +31,375 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class PaymentService {
 
-    private final PaymentRepository paymentRepository;
+        @Value("${payment.demo-mode:false}")
+        private boolean demoMode;
 
-    private final BookingRepository bookingRepository;
+        private final PaymentRepository paymentRepository;
 
-    private final SeatLockRepository seatLockRepository;
+        private final BookingRepository bookingRepository;
 
-    private final PaymentGateway paymentGateway;
-private final NotificationService notificationService;
+        private final SeatLockRepository seatLockRepository;
 
-    /**
-     * Create Razorpay Order
-     */
-    @Transactional
-    public PaymentResponseDTO createPaymentOrder(
-            PaymentRequestDTO request
-    ) {
+        private final PaymentGateway paymentGateway;
+        private final NotificationService notificationService;
 
-        Booking booking = bookingRepository
-                .findById(request.getBookingId())
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Booking not found with ID: "
-                                        + request.getBookingId()
-                        )
-                );
+        /**
+         * Create Razorpay Order
+         */
+        @Transactional
+        public PaymentResponseDTO createPaymentOrder(
+                        PaymentRequestDTO request) {
 
+                Booking booking = bookingRepository
+                                .findById(request.getBookingId())
+                                .orElseThrow(() -> new ResourceNotFoundException(
+                                                "Booking not found with ID: "
+                                                                + request.getBookingId()));
 
-        if (booking.getStatus() == BookingStatus.CANCELLED) {
+                if (booking.getStatus() == BookingStatus.CANCELLED) {
 
-            throw new IllegalStateException(
-                    "Cannot make payment for cancelled booking"
-            );
+                        throw new IllegalStateException(
+                                        "Cannot make payment for cancelled booking");
+                }
+
+                if (booking.getPaymentStatus() == PaymentStatus.SUCCESS) {
+
+                        throw new IllegalStateException(
+                                        "Payment is already completed for this booking");
+                }
+
+                if (booking.getTotalAmount() == null
+                                || booking.getTotalAmount().signum() <= 0) {
+
+                        throw new IllegalStateException(
+                                        "Invalid booking amount");
+                }
+
+                String transactionReference = generateTransactionReference();
+
+                // DEMO MODE ONLY - bypass Razorpay checkout for project presentation
+                if (demoMode) {
+                        String demoOrderId = "order_demo_"
+                                        + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+                        String demoPaymentId = "pay_demo_"
+                                        + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+                        String demoSignature = "sig_demo_"
+                                        + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+
+                        Payment payment = Payment.builder()
+                                        .booking(booking)
+                                        .paymentMethod(request.getPaymentMethod())
+                                        .amount(booking.getTotalAmount())
+                                        .currency("INR")
+                                        .status(PaymentStatus.SUCCESS)
+                                        .transactionRef(transactionReference)
+                                        .razorpayOrderId(demoOrderId)
+                                        .razorpayPaymentId(demoPaymentId)
+                                        .razorpaySignature(demoSignature)
+                                        .paidAt(LocalDateTime.now())
+                                        .build();
+
+                        booking.setStatus(BookingStatus.CONFIRMED);
+                        booking.setPaymentStatus(PaymentStatus.SUCCESS);
+
+                        confirmSeats(booking.getBookingId());
+
+                        bookingRepository.save(booking);
+                        Payment savedPayment = paymentRepository.save(payment);
+
+                        notificationService.sendPaymentSuccessNotification(booking);
+                        notificationService.sendBookingConfirmationNotification(booking);
+
+                        return convertToResponse(savedPayment);
+                }
+
+                GatewayOrderResponse gatewayResponse = paymentGateway.createOrder(
+                                booking.getTotalAmount(),
+                                "INR",
+                                transactionReference);
+
+                Payment payment = Payment.builder()
+                                .booking(booking)
+                                .paymentMethod(request.getPaymentMethod())
+                                .amount(booking.getTotalAmount())
+                                .currency("INR")
+                                .status(PaymentStatus.PENDING)
+                                .transactionRef(transactionReference)
+                                .razorpayOrderId(
+                                                gatewayResponse.getOrderId())
+                                .build();
+
+                Payment savedPayment = paymentRepository.save(payment);
+
+                return convertToResponse(savedPayment);
         }
 
+        /**
+         * Verify Razorpay Payment
+         */
+        @Transactional
+        public PaymentResponseDTO verifyPayment(
+                        PaymentVerificationDTO request) {
 
-        if (booking.getPaymentStatus() == PaymentStatus.SUCCESS) {
+                Payment payment = paymentRepository
+                                .findByRazorpayOrderId(
+                                                request.getRazorpayOrderId())
+                                .orElseThrow(() -> new PaymentNotFoundException(
+                                                "Payment not found for Razorpay order ID"));
 
-            throw new IllegalStateException(
-                    "Payment is already completed for this booking"
-            );
+                if (payment.getStatus() == PaymentStatus.SUCCESS) {
+
+                        return convertToResponse(payment);
+                }
+
+                // DEMO MODE ONLY - bypass Razorpay checkout verification for project
+                // presentation
+                boolean isValid;
+                if (demoMode || (request.getRazorpayOrderId() != null
+                                && request.getRazorpayOrderId().startsWith("order_demo_"))) {
+                        isValid = true;
+                } else {
+                        isValid = paymentGateway.verifyPayment(
+                                        request.getRazorpayOrderId(),
+                                        request.getRazorpayPaymentId(),
+                                        request.getRazorpaySignature());
+                }
+
+                if (!isValid) {
+
+                        payment.setStatus(PaymentStatus.FAILED);
+
+                        payment.getBooking()
+                                        .setStatus(
+                                                        BookingStatus.FAILED);
+
+                        payment.getBooking()
+                                        .setPaymentStatus(
+                                                        PaymentStatus.FAILED);
+
+                        bookingRepository.save(
+                                        payment.getBooking());
+
+                        Payment savedPayment = paymentRepository.save(payment);
+
+                        return convertToResponse(savedPayment);
+                }
+
+                payment.setStatus(PaymentStatus.SUCCESS);
+
+                payment.setRazorpayPaymentId(
+                                request.getRazorpayPaymentId());
+
+                payment.setRazorpaySignature(
+                                request.getRazorpaySignature());
+
+                payment.setPaidAt(
+                                LocalDateTime.now());
+
+                Booking booking = payment.getBooking();
+
+                booking.setStatus(
+                                BookingStatus.CONFIRMED);
+
+                booking.setPaymentStatus(
+                                PaymentStatus.SUCCESS);
+
+                confirmSeats(
+                                booking.getBookingId());
+
+                bookingRepository.save(booking);
+
+                Payment savedPayment = paymentRepository.save(payment);
+                notificationService.sendPaymentSuccessNotification(booking);
+                notificationService.sendBookingConfirmationNotification(booking);
+
+                return convertToResponse(savedPayment);
         }
 
+        /**
+         * Retry Payment
+         */
+        @Transactional
+        public PaymentResponseDTO retryPayment(
+                        Long paymentId) {
 
-        if (booking.getTotalAmount() == null
-                || booking.getTotalAmount().signum() <= 0) {
+                Payment oldPayment = paymentRepository.findById(paymentId)
+                                .orElseThrow(() -> new PaymentNotFoundException(
+                                                "Payment not found with ID: "
+                                                                + paymentId));
 
-            throw new IllegalStateException(
-                    "Invalid booking amount"
-            );
+                if (oldPayment.getStatus() == PaymentStatus.SUCCESS) {
+
+                        throw new IllegalStateException(
+                                        "Successful payment cannot be retried");
+                }
+
+                Booking booking = oldPayment.getBooking();
+
+                if (booking.getStatus() == BookingStatus.CANCELLED) {
+
+                        throw new IllegalStateException(
+                                        "Cannot retry payment for cancelled booking");
+                }
+
+                String transactionReference = generateTransactionReference();
+
+                GatewayOrderResponse gatewayResponse = paymentGateway.createOrder(
+                                booking.getTotalAmount(),
+                                "INR",
+                                transactionReference);
+
+                Payment newPayment = Payment.builder()
+                                .booking(booking)
+                                .paymentMethod(
+                                                oldPayment.getPaymentMethod())
+                                .amount(
+                                                booking.getTotalAmount())
+                                .currency("INR")
+                                .status(
+                                                PaymentStatus.PENDING)
+                                .transactionRef(
+                                                transactionReference)
+                                .razorpayOrderId(
+                                                gatewayResponse.getOrderId())
+                                .build();
+
+                Payment savedPayment = paymentRepository.save(
+                                newPayment);
+
+                return convertToResponse(
+                                savedPayment);
         }
 
+        /**
+         * Get Payment By ID
+         */
+        public PaymentResponseDTO getPaymentById(
+                        Long paymentId) {
 
-        String transactionReference =
-                generateTransactionReference();
+                Payment payment = paymentRepository.findById(paymentId)
+                                .orElseThrow(() -> new PaymentNotFoundException(
+                                                "Payment not found with ID: "
+                                                                + paymentId));
 
-
-        GatewayOrderResponse gatewayResponse =
-                paymentGateway.createOrder(
-                        booking.getTotalAmount(),
-                        "INR",
-                        transactionReference
-                );
-
-
-        Payment payment = Payment.builder()
-                .booking(booking)
-                .paymentMethod(request.getPaymentMethod())
-                .amount(booking.getTotalAmount())
-                .currency("INR")
-                .status(PaymentStatus.PENDING)
-                .transactionRef(transactionReference)
-                .razorpayOrderId(
-                        gatewayResponse.getOrderId()
-                )
-                .build();
-
-
-        Payment savedPayment =
-                paymentRepository.save(payment);
-
-
-        return convertToResponse(savedPayment);
-    }
-
-
-    /**
-     * Verify Razorpay Payment
-     */
-    @Transactional
-    public PaymentResponseDTO verifyPayment(
-            PaymentVerificationDTO request
-    ) {
-
-        Payment payment = paymentRepository
-                .findByRazorpayOrderId(
-                        request.getRazorpayOrderId()
-                )
-                .orElseThrow(() ->
-                        new PaymentNotFoundException(
-                                "Payment not found for Razorpay order ID"
-                        )
-                );
-
-
-        if (payment.getStatus() == PaymentStatus.SUCCESS) {
-
-            return convertToResponse(payment);
+                return convertToResponse(payment);
         }
 
+        /**
+         * Get Payments By Booking
+         */
+        public List<PaymentResponseDTO> getPaymentsByBooking(
+                        Long bookingId) {
 
-        boolean isValid =
-                paymentGateway.verifyPayment(
-                        payment.getRazorpayOrderId(),
-                        request.getRazorpayPaymentId(),
-                        request.getRazorpaySignature()
-                );
-
-
-        if (!isValid) {
-
-            payment.setStatus(PaymentStatus.FAILED);
-
-            payment.getBooking()
-                    .setStatus(
-                            BookingStatus.FAILED
-                    );
-
-            payment.getBooking()
-                    .setPaymentStatus(
-                            PaymentStatus.FAILED
-                    );
-
-
-            bookingRepository.save(
-                    payment.getBooking()
-            );
-
-            Payment savedPayment =
-                    paymentRepository.save(payment);
-
-            return convertToResponse(savedPayment);
+                return paymentRepository
+                                .findByBookingBookingIdOrderByCreatedAtDesc(
+                                                bookingId)
+                                .stream()
+                                .map(this::convertToResponse)
+                                .toList();
         }
 
+        /**
+         * Get Logged-in User Payments
+         */
+        public List<PaymentResponseDTO> getUserPayments(
+                        String email) {
 
-        payment.setStatus(PaymentStatus.SUCCESS);
-
-        payment.setRazorpayPaymentId(
-                request.getRazorpayPaymentId()
-        );
-
-        payment.setRazorpaySignature(
-                request.getRazorpaySignature()
-        );
-
-        payment.setPaidAt(
-                LocalDateTime.now()
-        );
-
-
-        Booking booking = payment.getBooking();
-
-        booking.setStatus(
-                BookingStatus.CONFIRMED
-        );
-
-        booking.setPaymentStatus(
-                PaymentStatus.SUCCESS
-        );
-
-
-        confirmSeats(
-                booking.getBookingId()
-        );
-
-
-        bookingRepository.save(booking);
-
-        Payment savedPayment =
-                paymentRepository.save(payment);
-        notificationService.sendPaymentSuccessNotification(booking);
-        notificationService.sendBookingConfirmationNotification(booking);
-
-
-        return convertToResponse(savedPayment);
-    }
-
-
-    /**
-     * Retry Payment
-     */
-    @Transactional
-    public PaymentResponseDTO retryPayment(
-            Long paymentId
-    ) {
-
-        Payment oldPayment =
-                paymentRepository.findById(paymentId)
-                        .orElseThrow(() ->
-                                new PaymentNotFoundException(
-                                        "Payment not found with ID: "
-                                                + paymentId
-                                )
-                        );
-
-
-        if (oldPayment.getStatus()
-                == PaymentStatus.SUCCESS) {
-
-            throw new IllegalStateException(
-                    "Successful payment cannot be retried"
-            );
+                return paymentRepository
+                                .findByBookingUserEmailOrderByCreatedAtDesc(
+                                                email)
+                                .stream()
+                                .map(this::convertToResponse)
+                                .toList();
         }
 
+        /**
+         * Get All Payments - Admin
+         */
+        public List<PaymentResponseDTO> getAllPayments() {
 
-        Booking booking =
-                oldPayment.getBooking();
-
-
-        if (booking.getStatus()
-                == BookingStatus.CANCELLED) {
-
-            throw new IllegalStateException(
-                    "Cannot retry payment for cancelled booking"
-            );
+                return paymentRepository
+                                .findAllByOrderByPaymentIdDesc()
+                                .stream()
+                                .map(this::convertToResponse)
+                                .toList();
         }
 
+        /**
+         * Confirm locked seats after successful payment
+         */
+        private void confirmSeats(
+                        Long bookingId) {
 
-        String transactionReference =
-                generateTransactionReference();
+                List<SeatLock> seatLocks = seatLockRepository
+                                .findByBookingBookingId(
+                                                bookingId);
 
+                for (SeatLock seatLock : seatLocks) {
 
-        GatewayOrderResponse gatewayResponse =
-                paymentGateway.createOrder(
-                        booking.getTotalAmount(),
-                        "INR",
-                        transactionReference
-                );
+                        if (seatLock.getStatus() == SeatLockStatus.LOCKED) {
 
+                                seatLock.setStatus(
+                                                SeatLockStatus.CONFIRMED);
 
-        Payment newPayment =
-                Payment.builder()
-                        .booking(booking)
-                        .paymentMethod(
-                                oldPayment.getPaymentMethod()
-                        )
-                        .amount(
-                                booking.getTotalAmount()
-                        )
-                        .currency("INR")
-                        .status(
-                                PaymentStatus.PENDING
-                        )
-                        .transactionRef(
-                                transactionReference
-                        )
-                        .razorpayOrderId(
-                                gatewayResponse.getOrderId()
-                        )
-                        .build();
-
-
-        Payment savedPayment =
-                paymentRepository.save(
-                        newPayment
-                );
-
-
-        return convertToResponse(
-                savedPayment
-        );
-    }
-
-
-    /**
-     * Get Payment By ID
-     */
-    public PaymentResponseDTO getPaymentById(
-            Long paymentId
-    ) {
-
-        Payment payment =
-                paymentRepository.findById(paymentId)
-                        .orElseThrow(() ->
-                                new PaymentNotFoundException(
-                                        "Payment not found with ID: "
-                                                + paymentId
-                                )
-                        );
-
-
-        return convertToResponse(payment);
-    }
-
-
-    /**
-     * Get Payments By Booking
-     */
-    public List<PaymentResponseDTO> getPaymentsByBooking(
-            Long bookingId
-    ) {
-
-        return paymentRepository
-                .findByBookingBookingIdOrderByCreatedAtDesc(
-                        bookingId
-                )
-                .stream()
-                .map(this::convertToResponse)
-                .toList();
-    }
-
-
-    /**
-     * Get Logged-in User Payments
-     */
-    public List<PaymentResponseDTO> getUserPayments(
-            String email
-    ) {
-
-        return paymentRepository
-                .findByBookingUserEmailOrderByCreatedAtDesc(
-                        email
-                )
-                .stream()
-                .map(this::convertToResponse)
-                .toList();
-    }
-
-
-    /**
-     * Get All Payments - Admin
-     */
-    public List<PaymentResponseDTO> getAllPayments() {
-
-        return paymentRepository
-                .findAll()
-                .stream()
-                .map(this::convertToResponse)
-                .toList();
-    }
-
-
-    /**
-     * Confirm locked seats after successful payment
-     */
-    private void confirmSeats(
-            Long bookingId
-    ) {
-
-        List<SeatLock> seatLocks =
-                seatLockRepository
-                        .findByBookingBookingId(
-                                bookingId
-                        );
-
-
-        for (SeatLock seatLock : seatLocks) {
-
-            if (seatLock.getStatus()
-                    == SeatLockStatus.LOCKED) {
-
-                seatLock.setStatus(
-                        SeatLockStatus.CONFIRMED
-                );
-
-                seatLockRepository.save(
-                        seatLock
-                );
-            }
+                                seatLockRepository.save(
+                                                seatLock);
+                        }
+                }
         }
-    }
 
+        private String generateTransactionReference() {
 
-    private String generateTransactionReference() {
+                return "TXN-"
+                                + UUID.randomUUID()
+                                                .toString()
+                                                .replace("-", "")
+                                                .substring(0, 12)
+                                                .toUpperCase();
+        }
 
-        return "TXN-"
-                + UUID.randomUUID()
-                .toString()
-                .replace("-", "")
-                .substring(0, 12)
-                .toUpperCase();
-    }
+        private PaymentResponseDTO convertToResponse(
+                        Payment payment) {
 
+                return PaymentResponseDTO
+                                .builder()
 
-    private PaymentResponseDTO convertToResponse(
-            Payment payment
-    ) {
+                                .paymentId(
+                                                payment.getPaymentId())
 
-        return PaymentResponseDTO
-                .builder()
+                                .bookingId(
+                                                payment.getBooking() != null
+                                                                ? payment.getBooking()
+                                                                                .getBookingId()
+                                                                : null)
 
-                .paymentId(
-                        payment.getPaymentId()
-                )
+                                .paymentMethod(
+                                                payment.getPaymentMethod())
 
-                .bookingId(
-                        payment.getBooking() != null
-                                ? payment.getBooking()
-                                        .getBookingId()
-                                : null
-                )
+                                .amount(
+                                                payment.getAmount())
 
-                .paymentMethod(
-                        payment.getPaymentMethod()
-                )
+                                .currency(
+                                                payment.getCurrency())
 
-                .amount(
-                        payment.getAmount()
-                )
+                                .status(
+                                                payment.getStatus())
 
-                .currency(
-                        payment.getCurrency()
-                )
+                                .razorpayOrderId(
+                                                payment.getRazorpayOrderId())
 
-                .status(
-                        payment.getStatus()
-                )
+                                .razorpayPaymentId(
+                                                payment.getRazorpayPaymentId())
 
-                .razorpayOrderId(
-                        payment.getRazorpayOrderId()
-                )
+                                .transactionRef(
+                                                payment.getTransactionRef())
 
-                .razorpayPaymentId(
-                        payment.getRazorpayPaymentId()
-                )
+                                .paidAt(
+                                                payment.getPaidAt())
 
-                .transactionRef(
-                        payment.getTransactionRef()
-                )
+                                .createdAt(
+                                                payment.getCreatedAt())
 
-                .paidAt(
-                        payment.getPaidAt()
-                )
-
-                .createdAt(
-                        payment.getCreatedAt()
-                )
-
-                .build();
-    }
+                                .build();
+        }
 }

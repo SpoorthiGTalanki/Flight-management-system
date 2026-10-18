@@ -640,7 +640,29 @@ export class BookingFlowComponent implements OnInit, OnDestroy {
       next: (orderRes) => {
         console.log('[PAYMENT] Payment order created successfully:', orderRes);
         this.isLoading = false;
-        this.launchRazorpayCheckout(orderRes);
+
+        // DEMO MODE ONLY - bypass Razorpay checkout for project presentation
+        if (orderRes.status === 'SUCCESS') {
+          this.completedPayment = orderRes;
+          if (this.booking) {
+            this.bookingsService.confirmBooking(this.booking.bookingId).subscribe({
+              next: (confirmedB) => {
+                console.log('[BOOKING-CONFIRM] Booking confirmed in demo mode:', confirmedB);
+                this.booking = confirmedB;
+                this.currentStep = 'confirmation';
+              },
+              error: (err) => {
+                console.error('[BOOKING-CONFIRM] Error confirming booking in demo mode:', err);
+                this.currentStep = 'confirmation';
+              }
+            });
+          } else {
+            this.currentStep = 'confirmation';
+          }
+        } else {
+          // NORMAL MODE - open Razorpay checkout modal
+          this.launchRazorpayCheckout(orderRes);
+        }
       },
       error: (err) => {
         this.isLoading = false;
