@@ -14,6 +14,9 @@ public class DataInitializer {
     @Value("${admin.default.email:admin@meridian.com}")
     private String adminEmail;
 
+    @Value("${admin.default.password:Admin@123}")
+    private String adminPassword;
+
     @Value("${admin.default.first-name:System}")
     private String adminFirstName;
 
